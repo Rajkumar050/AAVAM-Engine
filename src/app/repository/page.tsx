@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -8,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useFirestore } from "@/firebase";
-import { collection, onSnapshot, query, limit, getDocs } from "firebase/firestore";
+import { useFirestore, useUser } from "@/firebase";
+import { collection, onSnapshot, query, limit } from "firebase/firestore";
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 // Valid collection names derived from backend.json
 const CORE_COLLECTIONS = [
@@ -26,6 +27,7 @@ const CORE_COLLECTIONS = [
 
 export default function RepositoryExplorer() {
   const db = useFirestore();
+  const { user } = useUser();
   const [selectedCol, setSelectedCol] = useState("users");
   const [documents, setDocuments] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -37,20 +39,24 @@ export default function RepositoryExplorer() {
   }, []);
 
   useEffect(() => {
-    if (!db || !mounted) return;
+    if (!db || !mounted || !user) return;
 
     setLoading(true);
-    const q = query(collection(db, selectedCol), limit(24));
+    const colRef = collection(db, selectedCol);
+    const q = query(colRef, limit(24));
     const unsubscribe = onSnapshot(q, (snap) => {
       setDocuments(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       setLoading(false);
-    }, (err) => {
-      console.error(`Failed to explore ${selectedCol}:`, err);
+    }, async (error) => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: colRef.path,
+        operation: 'list',
+      } satisfies SecurityRuleContext));
       setLoading(false);
     });
 
     return () => unsubscribe();
-  }, [db, selectedCol, mounted]);
+  }, [db, selectedCol, mounted, user]);
 
   if (!mounted) return null;
 
@@ -134,7 +140,9 @@ export default function RepositoryExplorer() {
             </div>
           </CardHeader>
           <CardContent className="p-0 flex-1 min-h-0">
-            {loading ? (
+            {!user ? (
+              <div className="py-20 text-center text-muted-foreground italic">Auth required to explore partition data...</div>
+            ) : loading ? (
               <div className="py-20 text-center animate-pulse text-muted-foreground">
                 <RefreshCw className="w-8 h-8 animate-spin mx-auto mb-4 opacity-20" />
                 Scanning cluster partition...

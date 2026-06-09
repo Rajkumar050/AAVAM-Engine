@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -24,8 +23,10 @@ import {
   type ChartConfig
 } from "@/components/ui/chart";
 import { Area, AreaChart, XAxis, YAxis, CartesianGrid } from "recharts";
-import { useFirestore } from "@/firebase";
+import { useFirestore, useUser } from "@/firebase";
 import { collection, onSnapshot, query, limit, orderBy } from "firebase/firestore";
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,7 @@ const chartConfig = {
 
 export default function Dashboard() {
   const db = useFirestore();
+  const { user } = useUser();
   const [mounted, setMounted] = useState(false);
   const [stats, setStats] = useState({
     users: 0,
@@ -53,22 +55,26 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    if (!db || !mounted) return;
+    if (!db || !mounted || !user) return;
 
-    const unsubUsers = onSnapshot(collection(db, 'users'), (snap) => {
-      setStats(prev => ({ ...prev, users: snap.size }));
-    });
-    const unsubOrders = onSnapshot(collection(db, 'orders'), (snap) => {
-      setStats(prev => ({ ...prev, orders: snap.size }));
-    });
-    const unsubShops = onSnapshot(collection(db, 'shops'), (snap) => {
-      setStats(prev => ({ ...prev, shops: snap.size }));
-    });
-    const unsubBids = onSnapshot(collection(db, 'bids'), (snap) => {
-      setStats(prev => ({ ...prev, bids: snap.size }));
+    const collections = ['users', 'orders', 'shops', 'bids'];
+    const unsubs: any[] = [];
+
+    collections.forEach(colName => {
+      const colRef = collection(db, colName);
+      const unsub = onSnapshot(colRef, (snap) => {
+        setStats(prev => ({ ...prev, [colName]: snap.size }));
+      }, async (error) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: colRef.path,
+          operation: 'list',
+        } satisfies SecurityRuleContext));
+      });
+      unsubs.push(unsub);
     });
 
-    const qEvents = query(collection(db, 'notifications'), orderBy('createdAt', 'desc'), limit(8));
+    const eventsRef = collection(db, 'notifications');
+    const qEvents = query(eventsRef, orderBy('createdAt', 'desc'), limit(8));
     const unsubEvents = onSnapshot(qEvents, (snap) => {
       setRecentEvents(snap.docs.map(d => ({
         id: d.id,
@@ -76,12 +82,16 @@ export default function Dashboard() {
         time: 'Just now'
       })));
       setLoading(false);
+    }, async (error) => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: eventsRef.path,
+        operation: 'list',
+      } satisfies SecurityRuleContext));
     });
+    unsubs.push(unsubEvents);
 
-    return () => {
-      unsubUsers(); unsubOrders(); unsubShops(); unsubBids(); unsubEvents();
-    };
-  }, [db, mounted]);
+    return () => unsubs.forEach(u => u());
+  }, [db, mounted, user]);
 
   if (!mounted) return null;
 
@@ -96,126 +106,134 @@ export default function Dashboard() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard 
-          title="Active Users" 
-          value={stats.users.toLocaleString()} 
-          trend="+12%" 
-          icon={Users} 
-          description="Total authenticated identities"
-        />
-        <StatCard 
-          title="Total Orders" 
-          value={stats.orders.toLocaleString()} 
-          trend="+5%" 
-          icon={Database} 
-          description="Successfull checkouts"
-        />
-        <StatCard 
-          title="Live Shops" 
-          value={stats.shops.toLocaleString()} 
-          trend="Stable" 
-          icon={HardDrive} 
-          description="Approved retail partners"
-        />
-        <StatCard 
-          title="Active Bids" 
-          value={stats.bids.toLocaleString()} 
-          trend="+18%" 
-          icon={Zap} 
-          description="Real-time negotiations"
-        />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2 border-primary/20 bg-card/50">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="font-headline text-xl">System Throughput</CardTitle>
-                <CardDescription>Real-time traffic aggregation based on cluster activity</CardDescription>
-              </div>
-              <Activity className="text-primary w-5 h-5" />
-            </div>
-          </CardHeader>
-          <CardContent className="h-[300px] pt-4">
-            <ChartContainer config={chartConfig} className="h-full w-full aspect-auto">
-              <AreaChart data={[
-                { time: "00:00", requests: 120 },
-                { time: "04:00", requests: 300 },
-                { time: "08:00", requests: 800 },
-                { time: "12:00", requests: 1200 },
-                { time: "16:00", requests: 1100 },
-                { time: "20:00", requests: 900 },
-                { time: "23:59", requests: 400 },
-              ]} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="colorRequests" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="var(--color-requests)" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="var(--color-requests)" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#2D3748" vertical={false} />
-                <XAxis dataKey="time" stroke="#718096" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis stroke="#718096" fontSize={12} tickLine={false} axisLine={false} />
-                <ChartTooltip content={<ChartTooltipContent />} />
-                <Area 
-                  type="monotone" 
-                  dataKey="requests" 
-                  stroke="var(--color-requests)" 
-                  fillOpacity={1} 
-                  fill="url(#colorRequests)" 
-                  strokeWidth={2}
-                />
-              </AreaChart>
-            </ChartContainer>
-          </CardContent>
+      {!user ? (
+        <Card className="border-accent/20 bg-accent/5 p-12 text-center">
+          <p className="text-muted-foreground">Please authenticate to access live system metrics.</p>
         </Card>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard 
+              title="Active Users" 
+              value={stats.users.toLocaleString()} 
+              trend="+12%" 
+              icon={Users} 
+              description="Total authenticated identities"
+            />
+            <StatCard 
+              title="Total Orders" 
+              value={stats.orders.toLocaleString()} 
+              trend="+5%" 
+              icon={Database} 
+              description="Successfull checkouts"
+            />
+            <StatCard 
+              title="Live Shops" 
+              value={stats.shops.toLocaleString()} 
+              trend="Stable" 
+              icon={HardDrive} 
+              description="Approved retail partners"
+            />
+            <StatCard 
+              title="Active Bids" 
+              value={stats.bids.toLocaleString()} 
+              trend="+18%" 
+              icon={Zap} 
+              description="Real-time negotiations"
+            />
+          </div>
 
-        <div className="space-y-6">
-          <Card className="border-accent/20 bg-card/50">
-            <CardHeader className="pb-2">
-              <CardTitle className="font-headline text-lg flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-accent" />
-                AI Architecture Advice
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Your 'bids' collection has high write frequency. We recommend implementing indexed composite query logic for optimal retailer discovery.
-              </p>
-              <Button variant="outline" size="sm" className="w-full border-accent text-accent hover:bg-accent hover:text-white">
-                Review Schema
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border bg-card/50">
-            <CardHeader className="pb-2">
-              <CardTitle className="font-headline text-lg flex items-center gap-2">
-                <Bell className="w-4 h-4 text-primary" />
-                Live Event Feed
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {loading ? (
-                <div className="flex flex-col items-center py-8 opacity-20">
-                  <RefreshCw className="w-6 h-6 animate-spin" />
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Card className="lg:col-span-2 border-primary/20 bg-card/50">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="font-headline text-xl">System Throughput</CardTitle>
+                    <CardDescription>Real-time traffic aggregation based on cluster activity</CardDescription>
+                  </div>
+                  <Activity className="text-primary w-5 h-5" />
                 </div>
-              ) : recentEvents.length === 0 ? (
-                <p className="text-xs text-muted-foreground italic text-center py-8">Waiting for cluster events...</p>
-              ) : recentEvents.map((event) => (
-                <EventItem 
-                  key={event.id} 
-                  status={event.type === 'ERROR' ? 'error' : event.type === 'WARNING' ? 'warning' : 'success'} 
-                  label={event.title} 
-                  time={event.createdAt?.toDate ? event.createdAt.toDate().toLocaleTimeString() : 'Just now'} 
-                />
-              ))}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+              </CardHeader>
+              <CardContent className="h-[300px] pt-4">
+                <ChartContainer config={chartConfig} className="h-full w-full aspect-auto">
+                  <AreaChart data={[
+                    { time: "00:00", requests: 120 },
+                    { time: "04:00", requests: 300 },
+                    { time: "08:00", requests: 800 },
+                    { time: "12:00", requests: 1200 },
+                    { time: "16:00", requests: 1100 },
+                    { time: "20:00", requests: 900 },
+                    { time: "23:59", requests: 400 },
+                  ]} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="colorRequests" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="var(--color-requests)" stopOpacity={0.3}/>
+                        <stop offset="95%" stopColor="var(--color-requests)" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#2D3748" vertical={false} />
+                    <XAxis dataKey="time" stroke="#718096" fontSize={12} tickLine={false} axisLine={false} />
+                    <YAxis stroke="#718096" fontSize={12} tickLine={false} axisLine={false} />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <Area 
+                      type="monotone" 
+                      dataKey="requests" 
+                      stroke="var(--color-requests)" 
+                      fillOpacity={1} 
+                      fill="url(#colorRequests)" 
+                      strokeWidth={2}
+                    />
+                  </AreaChart>
+                </ChartContainer>
+              </CardContent>
+            </Card>
+
+            <div className="space-y-6">
+              <Card className="border-accent/20 bg-card/50">
+                <CardHeader>
+                  <CardTitle className="font-headline text-lg flex items-center gap-2">
+                    <Cpu className="w-4 h-4 text-accent" />
+                    AI Architecture Advice
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Your 'bids' collection has high write frequency. We recommend implementing indexed composite query logic for optimal retailer discovery.
+                  </p>
+                  <Button variant="outline" size="sm" className="w-full border-accent text-accent hover:bg-accent hover:text-white">
+                    Review Schema
+                  </Button>
+                </CardContent>
+              </Card>
+
+              <Card className="border-border bg-card/50">
+                <CardHeader className="pb-2">
+                  <CardTitle className="font-headline text-lg flex items-center gap-2">
+                    <Bell className="w-4 h-4 text-primary" />
+                    Live Event Feed
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {loading ? (
+                    <div className="flex flex-col items-center py-8 opacity-20">
+                      <RefreshCw className="w-6 h-6 animate-spin" />
+                    </div>
+                  ) : recentEvents.length === 0 ? (
+                    <p className="text-xs text-muted-foreground italic text-center py-8">Waiting for cluster events...</p>
+                  ) : recentEvents.map((event) => (
+                    <EventItem 
+                      key={event.id} 
+                      status={event.type === 'ERROR' ? 'error' : event.type === 'WARNING' ? 'warning' : 'success'} 
+                      label={event.title} 
+                      time={event.createdAt?.toDate ? event.createdAt.toDate().toLocaleTimeString() : 'Just now'} 
+                    />
+                  ))}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

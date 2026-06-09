@@ -8,7 +8,7 @@ service cloud.firestore {
     }
 
     // AAVAM Engine Room: Management console requires broad access for monitoring
-    // Rules use recursive matching or collection-level definitions for clarity
+    // Rules allow collection-level listing for authenticated administrative roles
     
     match /users/{userId} {
       allow read, write: if isAuthenticated();

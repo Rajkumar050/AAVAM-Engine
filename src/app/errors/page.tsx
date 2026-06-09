@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -14,26 +13,34 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useFirestore } from "@/firebase";
+import { useFirestore, useUser } from "@/firebase";
 import { collection, onSnapshot, query, orderBy, limit } from "firebase/firestore";
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 export default function ErrorConsole() {
   const db = useFirestore();
+  const { user } = useUser();
   const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!db) return;
+    if (!db || !user) return;
 
-    // Subscribing to a standard system_logs collection
-    const q = query(collection(db, 'system_logs'), orderBy('timestamp', 'desc'), limit(50));
+    const colRef = collection(db, 'system_logs');
+    const q = query(colRef, orderBy('timestamp', 'desc'), limit(50));
     const unsubscribe = onSnapshot(q, (snap) => {
       setLogs(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       setLoading(false);
+    }, async (error) => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: colRef.path,
+        operation: 'list',
+      } satisfies SecurityRuleContext));
     });
 
     return () => unsubscribe();
-  }, [db]);
+  }, [db, user]);
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
@@ -72,10 +79,12 @@ export default function ErrorConsole() {
           </div>
         </CardHeader>
         <CardContent>
-          {loading ? (
+          {!user ? (
+            <div className="py-20 text-center text-muted-foreground italic">Auth required to listen for trace signals...</div>
+          ) : loading ? (
             <div className="py-20 text-center animate-pulse text-muted-foreground">
               <RefreshCw className="w-8 h-8 animate-spin mx-auto mb-4 opacity-20" />
-              Listening for trace signals...
+              Connecting to trace aggregate...
             </div>
           ) : logs.length === 0 ? (
             <div className="py-20 text-center text-muted-foreground flex flex-col items-center gap-4">
