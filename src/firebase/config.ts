@@ -1,3 +1,10 @@
+/**
+ * @fileOverview Firebase Client Configuration
+ * 
+ * This file exports the configuration object required to initialize the Firebase SDK.
+ * It uses environment variables prefixed with NEXT_PUBLIC_ to ensure they are 
+ * accessible in the browser environment.
+ */
 
 export const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -7,3 +14,10 @@ export const firebaseConfig = {
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
+
+// Defensive check to warn developers if the config is missing at runtime
+if (typeof window !== 'undefined' && !firebaseConfig.apiKey) {
+  console.warn(
+    'Firebase API Key is missing. Please ensure your .env file contains NEXT_PUBLIC_FIREBASE_API_KEY.'
+  );
+}
