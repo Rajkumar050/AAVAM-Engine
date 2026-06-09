@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -21,6 +22,8 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
+
+export const dynamic = "force-dynamic";
 
 export default function ShopManagementPage() {
   const db = useFirestore();

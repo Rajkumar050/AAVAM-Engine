@@ -26,6 +26,8 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
 
+export const dynamic = "force-dynamic";
+
 const STATUS_COLORS: Record<BidStatus, string> = {
   OPEN: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
   RESPONDED: 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20',

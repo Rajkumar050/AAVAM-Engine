@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -30,6 +31,8 @@ import {
   DialogTrigger,
   DialogFooter
 } from "@/components/ui/dialog";
+
+export const dynamic = "force-dynamic";
 
 export default function WalletPage() {
   const db = useFirestore();

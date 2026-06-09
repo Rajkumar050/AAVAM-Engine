@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -25,6 +26,8 @@ import {
 import { Area, AreaChart, XAxis, YAxis, CartesianGrid } from "recharts";
 import { useFirestore } from "@/firebase";
 import { collection, onSnapshot, query, limit, orderBy } from "firebase/firestore";
+
+export const dynamic = "force-dynamic";
 
 const chartConfig = {
   requests: {
