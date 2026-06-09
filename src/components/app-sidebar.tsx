@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Terminal,
   LogIn,
+  Store,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -32,6 +33,7 @@ import {
 const modules = [
   { name: "Dashboard", icon: LayoutDashboard, href: "/" },
   { name: "Identity", icon: Users, href: "/identity" },
+  { name: "Shops", icon: Store, href: "/shops" },
   { name: "Firestore Explorer", icon: Database, href: "/repository" },
   { name: "Cloud Functions", icon: CloudLightning, href: "/functions" },
   { name: "Storage Navigator", icon: HardDrive, href: "/storage" },

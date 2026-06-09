@@ -8,7 +8,7 @@
       "properties": {
         "uid": { "type": "string" },
         "phone": { "type": "string" },
-        "role": { "type": "string", "enum": ["customer", "admin"] },
+        "role": { "type": "string", "enum": ["customer", "admin", "retailer"] },
         "isActive": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -29,6 +29,24 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "balance", "currency", "isActive"]
+    },
+    "Shop": {
+      "title": "Shop",
+      "description": "Represents a retail shop in the system.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "isOpen": { "type": "boolean" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "address": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "status", "isOpen", "latitude", "longitude"]
     }
   },
   "auth": {
@@ -42,6 +60,10 @@
     "/wallets/{userId}": {
       "schema": "Wallet",
       "description": "Stores user wallet and balance information."
+    },
+    "/shops/{shopId}": {
+      "schema": "Shop",
+      "description": "Stores shop information and status."
     }
   }
 }
