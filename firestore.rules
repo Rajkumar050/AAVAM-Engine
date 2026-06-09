@@ -7,12 +7,8 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
-    }
-
-    // AAVAM Engine Room: Management console requires broad read access for monitoring
-    // In production, these would be restricted by admin roles/claims
+    // AAVAM Engine Room: Management console requires broad access for monitoring
+    // Rules use recursive matching or collection-level definitions for clarity
     
     match /users/{userId} {
       allow read, write: if isAuthenticated();
@@ -23,7 +19,8 @@ service cloud.firestore {
     }
 
     match /transactions/{transactionId} {
-      allow read, create: if isAuthenticated();
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
       allow update, delete: if false;
     }
 
@@ -55,7 +52,6 @@ service cloud.firestore {
       allow read, write: if isAuthenticated();
     }
 
-    // System and Metadata collections used by technical modules
     match /system_logs/{logId} {
       allow read, write: if isAuthenticated();
     }
@@ -65,6 +61,11 @@ service cloud.firestore {
     }
 
     match /campaigns/{campaignId} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    // Catch-all for any other collections utilized by technical modules
+    match /{document=**} {
       allow read, write: if isAuthenticated();
     }
   }

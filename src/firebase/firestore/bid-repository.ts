@@ -1,4 +1,3 @@
-
 'use client';
 
 import { 
@@ -18,7 +17,7 @@ import {
 } from 'firebase/firestore';
 import { IBid, BidStatus } from '@/types/bid';
 import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 export class BidRepository {
   constructor(private db: Firestore) {}
@@ -64,8 +63,9 @@ export class BidRepository {
   }
 
   subscribeToCustomerBids(customerId: string, callback: (bids: IBid[]) => void) {
+    const collectionRef = collection(this.db, 'bids');
     const q = query(
-      collection(this.db, 'bids'),
+      collectionRef,
       where('customerId', '==', customerId),
       orderBy('createdAt', 'desc')
     );
@@ -75,15 +75,16 @@ export class BidRepository {
       callback(bids);
     }, async (error) => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: collection(this.db, 'bids').path,
+        path: collectionRef.path,
         operation: 'list',
-      }));
+      } satisfies SecurityRuleContext));
     });
   }
 
   subscribeToActiveBidsForRetailers(callback: (bids: IBid[]) => void) {
+    const collectionRef = collection(this.db, 'bids');
     const q = query(
-      collection(this.db, 'bids'),
+      collectionRef,
       where('status', 'in', ['OPEN', 'COUNTERED']),
       orderBy('createdAt', 'desc')
     );
@@ -91,15 +92,20 @@ export class BidRepository {
     return onSnapshot(q, (snap) => {
       const bids = snap.docs.map(d => this.mapDoc(d.data()));
       callback(bids);
+    }, async (error) => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: collectionRef.path,
+        operation: 'list',
+      } satisfies SecurityRuleContext));
     });
   }
 
   private mapDoc(data: any): IBid {
     return {
       ...data,
-      expiresAt: data.expiresAt instanceof Timestamp ? data.expiresAt.toDate() : data.expiresAt,
-      createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : data.createdAt,
-      updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : data.updatedAt,
+      expiresAt: data.expiresAt instanceof Timestamp ? data.expiresAt.toDate() : (data.expiresAt ? new Date(data.expiresAt) : new Date()),
+      createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : (data.createdAt ? new Date(data.createdAt) : new Date()),
+      updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : (data.updatedAt ? new Date(data.updatedAt) : new Date()),
     } as IBid;
   }
 }

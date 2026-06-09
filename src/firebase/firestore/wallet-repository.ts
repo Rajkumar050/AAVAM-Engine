@@ -16,7 +16,7 @@ import {
 import { IWallet } from '@/types/auth';
 import { ITransaction } from '@/types/wallet';
 import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 export class WalletRepository {
   constructor(private db: Firestore) {}
@@ -29,17 +29,18 @@ export class WalletRepository {
       } else {
         callback(0);
       }
-    }, (error) => {
+    }, async (error) => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
         operation: 'get',
-      }));
+      } satisfies SecurityRuleContext));
     });
   }
 
   subscribeToTransactions(userId: string, callback: (txs: ITransaction[]) => void, limitCount: number = 20) {
+    const collectionRef = collection(this.db, 'transactions');
     const q = query(
-      collection(this.db, 'transactions'),
+      collectionRef,
       where('userId', '==', userId),
       orderBy('createdAt', 'desc'),
       limit(limitCount)
@@ -51,10 +52,15 @@ export class WalletRepository {
         return {
           ...data,
           id: d.id,
-          createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : data.createdAt
+          createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : (data.createdAt ? new Date(data.createdAt) : new Date())
         } as ITransaction;
       });
       callback(txs);
+    }, async (error) => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: collectionRef.path,
+        operation: 'list',
+      } satisfies SecurityRuleContext));
     });
   }
 

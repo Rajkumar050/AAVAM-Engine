@@ -16,7 +16,7 @@ import {
 } from 'firebase/firestore';
 import { IOrder, OrderStatus } from '@/types/order';
 import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 export class OrderRepository {
   constructor(private db: Firestore) {}
@@ -29,8 +29,9 @@ export class OrderRepository {
   }
 
   subscribeToOrdersByCustomer(customerId: string, callback: (orders: IOrder[]) => void) {
+    const collectionRef = collection(this.db, 'orders');
     const q = query(
-      collection(this.db, 'orders'),
+      collectionRef,
       where('customerId', '==', customerId),
       orderBy('createdAt', 'desc')
     );
@@ -38,17 +39,18 @@ export class OrderRepository {
     return onSnapshot(q, (snap) => {
       const orders = snap.docs.map(d => this.mapDoc(d.data()));
       callback(orders);
-    }, (error) => {
+    }, async (error) => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: 'orders',
+        path: collectionRef.path,
         operation: 'list',
-      }));
+      } satisfies SecurityRuleContext));
     });
   }
 
   subscribeToOrdersByShop(shopId: string, callback: (orders: IOrder[]) => void) {
+    const collectionRef = collection(this.db, 'orders');
     const q = query(
-      collection(this.db, 'orders'),
+      collectionRef,
       where('shopId', '==', shopId),
       orderBy('createdAt', 'desc')
     );
@@ -56,6 +58,11 @@ export class OrderRepository {
     return onSnapshot(q, (snap) => {
       const orders = snap.docs.map(d => this.mapDoc(d.data()));
       callback(orders);
+    }, async (error) => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: collectionRef.path,
+        operation: 'list',
+      } satisfies SecurityRuleContext));
     });
   }
 
@@ -88,8 +95,8 @@ export class OrderRepository {
   private mapDoc(data: any): IOrder {
     return {
       ...data,
-      createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : data.createdAt,
-      updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : data.updatedAt,
+      createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : (data.createdAt ? new Date(data.createdAt) : new Date()),
+      updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : (data.updatedAt ? new Date(data.updatedAt) : new Date()),
     } as IOrder;
   }
 }

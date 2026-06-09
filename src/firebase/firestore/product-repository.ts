@@ -20,7 +20,7 @@ import {
 } from 'firebase/firestore';
 import { IProduct, IInventory } from '@/types/product';
 import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 export class ProductRepository {
   constructor(private db: Firestore) {}
@@ -58,14 +58,20 @@ export class ProductRepository {
   }
 
   subscribeToInventory(shopId: string, callback: (items: any[]) => void) {
+    const collectionRef = collection(this.db, 'inventory');
     const q = query(
-      collection(this.db, 'inventory'),
+      collectionRef,
       where('shopId', '==', shopId)
     );
 
     return onSnapshot(q, (snap) => {
       const items = snap.docs.map(d => ({ ...d.data(), id: d.id }));
       callback(items);
+    }, async (error) => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: collectionRef.path,
+        operation: 'list',
+      } satisfies SecurityRuleContext));
     });
   }
 
