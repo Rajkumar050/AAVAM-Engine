@@ -1,0 +1,23 @@
+
+{
+  "placeholderImages": [
+    {
+      "id": "hero-bg",
+      "description": "Abstract engineering blueprint background",
+      "imageUrl": "https://picsum.photos/seed/aavam-hero/1200/400",
+      "imageHint": "blueprint engineering"
+    },
+    {
+      "id": "user-avatar",
+      "description": "Default user avatar",
+      "imageUrl": "https://picsum.photos/seed/user1/100/100",
+      "imageHint": "profile avatar"
+    },
+    {
+      "id": "file-thumb",
+      "description": "Generic file thumbnail",
+      "imageUrl": "https://picsum.photos/seed/file/200/200",
+      "imageHint": "file document"
+    }
+  ]
+}
