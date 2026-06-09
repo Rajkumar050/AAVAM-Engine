@@ -109,6 +109,9 @@ export default function LoginPage() {
       if (error.code === 'auth/too-many-requests') message = 'Too many attempts. Please try again later.';
       if (error.code === 'auth/captcha-check-failed') message = 'Security verification failed. Please refresh the page.';
       if (error.code === 'auth/api-key-not-valid') message = 'System configuration error: Invalid API key.';
+      if (error.code === 'auth/operation-not-allowed') {
+        message = 'Phone Authentication is not enabled in the Firebase Console. Please enable it in the Firebase Console under Auth > Sign-in method.';
+      }
 
       toast({ 
         variant: 'destructive', 
