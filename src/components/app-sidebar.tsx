@@ -16,6 +16,7 @@ import {
   Store,
   Package,
   ShoppingBag,
+  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -35,6 +36,7 @@ import {
 const modules = [
   { name: "Dashboard", icon: LayoutDashboard, href: "/" },
   { name: "Identity", icon: Users, href: "/identity" },
+  { name: "Wallet", icon: Wallet, href: "/wallet" },
   { name: "Shops", icon: Store, href: "/shops" },
   { name: "Inventory", icon: Package, href: "/products" },
   { name: "Orders", icon: ShoppingBag, href: "/orders" },

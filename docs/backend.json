@@ -20,7 +20,6 @@
       "description": "Represents a user's digital wallet.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
         "userId": { "type": "string" },
         "balance": { "type": "number" },
         "currency": { "type": "string" },
@@ -29,6 +28,22 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "balance", "currency", "isActive"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Represents a financial transaction record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "type": { "type": "string", "enum": ["CREDIT", "DEBIT", "REFUND", "REWARD", "ORDER_PAYMENT", "WALLET_TOPUP"] },
+        "status": { "type": "string", "enum": ["COMPLETED", "FAILED", "PENDING"] },
+        "description": { "type": "string" },
+        "referenceId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amount", "type", "status", "createdAt"]
     },
     "Shop": {
       "title": "Shop",
@@ -110,6 +125,10 @@
     "/wallets/{userId}": {
       "schema": "Wallet",
       "description": "Stores user wallet and balance information."
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Stores transaction history."
     },
     "/shops/{shopId}": {
       "schema": "Shop",
