@@ -12,6 +12,7 @@ import {
   ShieldAlert,
   ChevronRight,
   Terminal,
+  LogIn,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -40,6 +41,7 @@ const modules = [
 const tools = [
   { name: "AI Architect", icon: Cpu, href: "/architect" },
   { name: "Error Console", icon: ShieldAlert, href: "/errors" },
+  { name: "Login Hub", icon: LogIn, href: "/login" },
 ];
 
 export function AppSidebar() {
