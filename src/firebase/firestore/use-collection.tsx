@@ -1,15 +1,14 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
 import { 
   Query, 
   onSnapshot, 
-  QuerySnapshot, 
-  DocumentData 
+  DocumentData,
+  CollectionReference
 } from 'firebase/firestore';
 import { errorEmitter } from '../error-emitter';
-import { FirestorePermissionError } from '../errors';
+import { FirestorePermissionError, type SecurityRuleContext } from '../errors';
 
 export function useCollection<T = DocumentData>(query: Query<T> | null) {
   const [data, setData] = useState<T[]>([]);
@@ -30,13 +29,18 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
         setData(items);
         setLoading(false);
       },
-      async (err) => {
+      async (serverError) => {
+        // Construct the contextual permission error
+        const path = (query as any)._query?.path?.toString() || 'unknown';
         const permissionError = new FirestorePermissionError({
-          path: 'query',
+          path,
           operation: 'list',
-        });
+        } satisfies SecurityRuleContext);
+
+        // Emit the error to the global listener
         errorEmitter.emit('permission-error', permissionError);
-        setError(err);
+        
+        setError(serverError);
         setLoading(false);
       }
     );

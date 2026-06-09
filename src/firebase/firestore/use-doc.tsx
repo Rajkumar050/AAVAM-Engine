@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -8,7 +7,7 @@ import {
   DocumentData 
 } from 'firebase/firestore';
 import { errorEmitter } from '../error-emitter';
-import { FirestorePermissionError } from '../errors';
+import { FirestorePermissionError, type SecurityRuleContext } from '../errors';
 
 export function useDoc<T = DocumentData>(docRef: DocumentReference<T> | null) {
   const [data, setData] = useState<T | null>(null);
@@ -29,13 +28,17 @@ export function useDoc<T = DocumentData>(docRef: DocumentReference<T> | null) {
         }
         setLoading(false);
       },
-      async (err) => {
+      async (serverError) => {
+        // Construct the contextual permission error
         const permissionError = new FirestorePermissionError({
           path: docRef.path,
           operation: 'get',
-        });
+        } satisfies SecurityRuleContext);
+
+        // Emit the error to the global listener
         errorEmitter.emit('permission-error', permissionError);
-        setError(err);
+        
+        setError(serverError);
         setLoading(false);
       }
     );
