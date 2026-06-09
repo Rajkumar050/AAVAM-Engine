@@ -105,10 +105,10 @@ export default function LoginPage() {
       } else if (error.code === 'auth/captcha-check-failed') {
         message = 'Security verification failed. Please refresh the page.';
       } else if (error.code === 'auth/billing-not-enabled') {
-        message = 'Billing is not enabled for this project. Phone Authentication requires the Blaze plan. Please upgrade in the Firebase Console.';
+        message = 'Billing is not enabled. Phone Authentication requires the Blaze plan. Please upgrade in the Firebase Console.';
       } else if (error.code === 'auth/operation-not-allowed') {
         if (error.message.includes('region enabled')) {
-          message = 'SMS region not enabled. Go to Firebase Console > Auth > Settings > SMS Region Policy and enable your country (e.g. India).';
+          message = 'SMS region not enabled. Go to Firebase Console > Auth > Settings > SMS Region Policy and enable your country.';
         } else {
           message = 'Phone Authentication is not enabled. Please enable it in the Firebase Console under Auth > Sign-in method.';
         }
@@ -118,11 +118,21 @@ export default function LoginPage() {
       
       // Reset Recaptcha on error to allow clean retry
       if (recaptchaVerifierRef.current) {
-        recaptchaVerifierRef.current.clear();
+        try {
+          recaptchaVerifierRef.current.clear();
+        } catch (e) {}
         recaptchaVerifierRef.current = null;
         setRecaptchaReady(false);
         // Small delay to ensure DOM is ready for new recaptcha attachment
-        setTimeout(() => setRecaptchaReady(true), 200);
+        setTimeout(() => {
+          if (auth) {
+            const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+              size: 'invisible',
+            });
+            recaptchaVerifierRef.current = verifier;
+            setRecaptchaReady(true);
+          }
+        }, 500);
       }
     } finally {
       setLoading(false);
