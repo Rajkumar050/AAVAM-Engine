@@ -13,9 +13,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Phone, ShieldCheck, ArrowRight, Loader2, RefreshCw } from 'lucide-react';
+import { Phone, ShieldCheck, ArrowRight, Loader2, RefreshCw, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export default function LoginPage() {
   const auth = useAuth() as Auth;
@@ -30,6 +31,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
   const [recaptchaReady, setRecaptchaReady] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -43,14 +45,10 @@ export default function LoginPage() {
       const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
         size: 'invisible',
         callback: () => {
-          console.log('Recaptcha verification completed');
+          setErrorMessage(null);
         },
         'expired-callback': () => {
-          toast({
-            variant: 'destructive',
-            title: 'Verification Expired',
-            description: 'Security check expired. Please try again.'
-          });
+          setErrorMessage('Security verification expired. Please try again.');
         }
       });
       
@@ -58,11 +56,7 @@ export default function LoginPage() {
       setRecaptchaReady(true);
     } catch (error: any) {
       console.error('Recaptcha init error:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Security Error',
-        description: 'Failed to initialize the security verification system.'
-      });
+      setErrorMessage('Failed to initialize the security verification system.');
     }
 
     return () => {
@@ -71,16 +65,14 @@ export default function LoginPage() {
         recaptchaVerifierRef.current = null;
       }
     };
-  }, [auth, toast, mounted]);
+  }, [auth, mounted]);
 
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage(null);
+
     if (!auth || !recaptchaVerifierRef.current) {
-      toast({
-        variant: 'destructive',
-        title: 'System Not Ready',
-        description: 'Authentication system is still initializing. Please wait a moment.'
-      });
+      setErrorMessage('Authentication system is still initializing. Please wait.');
       return;
     }
 
@@ -105,13 +97,16 @@ export default function LoginPage() {
       console.error('OTP Send Error:', error);
       
       let message = 'Failed to send OTP. Please check the number and try again.';
-      if (error.code === 'auth/invalid-phone-number') message = 'The phone number entered is invalid.';
-      if (error.code === 'auth/too-many-requests') message = 'Too many attempts. Please try again later.';
-      if (error.code === 'auth/captcha-check-failed') message = 'Security verification failed. Please refresh the page.';
-      if (error.code === 'auth/billing-not-enabled') message = 'Billing is not enabled for this project. Phone Authentication requires the Blaze plan. Please upgrade in the Firebase Console.';
       
-      // Specifically handle regional restrictions
-      if (error.code === 'auth/operation-not-allowed') {
+      if (error.code === 'auth/too-many-requests') {
+        message = 'Too many attempts. This device has been temporarily blocked for security. Please wait 5-10 minutes before trying again.';
+      } else if (error.code === 'auth/invalid-phone-number') {
+        message = 'The phone number entered is invalid.';
+      } else if (error.code === 'auth/captcha-check-failed') {
+        message = 'Security verification failed. Please refresh the page.';
+      } else if (error.code === 'auth/billing-not-enabled') {
+        message = 'Billing is not enabled for this project. Phone Authentication requires the Blaze plan. Please upgrade in the Firebase Console.';
+      } else if (error.code === 'auth/operation-not-allowed') {
         if (error.message.includes('region enabled')) {
           message = 'SMS region not enabled. Go to Firebase Console > Auth > Settings > SMS Region Policy and enable your country (e.g. India).';
         } else {
@@ -119,17 +114,15 @@ export default function LoginPage() {
         }
       }
 
-      toast({ 
-        variant: 'destructive', 
-        title: 'Access Denied', 
-        description: message 
-      });
+      setErrorMessage(message);
       
+      // Reset Recaptcha on error to allow clean retry
       if (recaptchaVerifierRef.current) {
         recaptchaVerifierRef.current.clear();
         recaptchaVerifierRef.current = null;
         setRecaptchaReady(false);
-        setTimeout(() => setRecaptchaReady(true), 100);
+        // Small delay to ensure DOM is ready for new recaptcha attachment
+        setTimeout(() => setRecaptchaReady(true), 200);
       }
     } finally {
       setLoading(false);
@@ -138,10 +131,11 @@ export default function LoginPage() {
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage(null);
     if (!confirmationResult || !db) return;
 
     if (otp.length !== 6) {
-      toast({ variant: 'destructive', title: 'Invalid Code', description: 'Please enter the 6-digit OTP.' });
+      setErrorMessage('Please enter the 6-digit OTP.');
       return;
     }
 
@@ -157,13 +151,11 @@ export default function LoginPage() {
       router.push('/');
     } catch (error: any) {
       console.error('Verification Error:', error);
-      toast({ 
-        variant: 'destructive', 
-        title: 'Verification Failed', 
-        description: error.code === 'auth/invalid-verification-code' 
+      setErrorMessage(
+        error.code === 'auth/invalid-verification-code' 
           ? 'Incorrect code. Please check and try again.' 
-          : 'An unexpected error occurred.'
-      });
+          : 'An unexpected error occurred during verification.'
+      );
     } finally {
       setLoading(false);
     }
@@ -189,7 +181,17 @@ export default function LoginPage() {
               : 'Authorize your mobile identity to proceed'}
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-6">
+          {errorMessage && (
+            <Alert variant="destructive" className="bg-destructive/10 border-destructive/20 text-destructive animate-in fade-in slide-in-from-top-1">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Action Required</AlertTitle>
+              <AlertDescription className="text-xs">
+                {errorMessage}
+              </AlertDescription>
+            </Alert>
+          )}
+
           {!confirmationResult ? (
             <form onSubmit={handleSendOtp} className="space-y-6">
               <div className="space-y-3">
@@ -256,6 +258,7 @@ export default function LoginPage() {
                   onClick={() => {
                     setConfirmationResult(null);
                     setOtp('');
+                    setErrorMessage(null);
                   }}
                   disabled={loading}
                 >
