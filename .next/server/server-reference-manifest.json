@@ -1,0 +1,19 @@
+{
+  "node": {
+    "4079252b6a7bbe09fe6ae0737a82523c7a9478bf98": {
+      "workers": {
+        "app/architect/page": {
+          "moduleId": "(action-browser)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22%2Fhome%2Fuser%2Fstudio%2Fsrc%2Fai%2Fflows%2Fgenerate-firestore-repository-and-interface.ts%22%2C%5B%7B%22id%22%3A%224079252b6a7bbe09fe6ae0737a82523c7a9478bf98%22%2C%22exportedName%22%3A%22generateFirestoreRepositoryAndInterface%22%2C%22filename%22%3A%22ai%2Fflows%2Fgenerate-firestore-repository-and-interface.ts%22%7D%5D%5D%5D&__client_imported__=true!",
+          "async": false
+        }
+      },
+      "layer": {
+        "app/architect/page": "action-browser"
+      },
+      "filename": "ai/flows/generate-firestore-repository-and-interface.ts",
+      "exportedName": "generateFirestoreRepositoryAndInterface"
+    }
+  },
+  "edge": {},
+  "encryptionKey": "PeoP5PreLoC5592A1A2xdGeZYSIWJxW8EZGPSTECPlY="
+}
