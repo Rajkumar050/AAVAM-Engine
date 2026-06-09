@@ -2,8 +2,9 @@
 export interface IUser {
   uid: string;
   phone: string;
-  role: 'customer' | 'admin';
+  role: 'customer' | 'admin' | 'retailer';
   isActive: boolean;
+  fcmTokens?: string[];
   createdAt: Date;
   updatedAt: Date;
 }

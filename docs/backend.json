@@ -10,6 +10,7 @@
         "phone": { "type": "string" },
         "role": { "type": "string", "enum": ["customer", "admin", "retailer"] },
         "isActive": { "type": "boolean" },
+        "fcmTokens": { "type": "array", "items": { "type": "string" } },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -112,6 +113,22 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["customerId", "shopId", "totalAmount", "status", "trackingId", "items"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Represents a user notification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "type": { "type": "string", "enum": ["INFO", "SUCCESS", "WARNING", "ERROR", "ORDER_UPDATE", "WALLET_UPDATE"] },
+        "isRead": { "type": "boolean" },
+        "metadata": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "type", "isRead", "createdAt"]
     }
   },
   "auth": {
@@ -145,6 +162,10 @@
     "/orders/{orderId}": {
       "schema": "Order",
       "description": "Stores order details."
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "Stores user notifications."
     }
   }
 }
