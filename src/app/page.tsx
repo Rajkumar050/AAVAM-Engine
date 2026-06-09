@@ -1,6 +1,6 @@
-
 "use client";
 
+import { useState, useEffect } from "react";
 import { 
   Activity, 
   Database, 
@@ -22,16 +22,8 @@ import {
   type ChartConfig
 } from "@/components/ui/chart";
 import { Area, AreaChart, XAxis, YAxis, CartesianGrid } from "recharts";
-
-const data = [
-  { time: "00:00", requests: 400 },
-  { time: "04:00", requests: 300 },
-  { time: "08:00", requests: 800 },
-  { time: "12:00", requests: 1200 },
-  { time: "16:00", requests: 1100 },
-  { time: "20:00", requests: 900 },
-  { time: "23:59", requests: 600 },
-];
+import { useFirestore } from "@/firebase";
+import { collection, onSnapshot, query, limit, orderBy } from "firebase/firestore";
 
 const chartConfig = {
   requests: {
@@ -41,6 +33,47 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 export default function Dashboard() {
+  const db = useFirestore();
+  const [stats, setStats] = useState({
+    users: 0,
+    orders: 0,
+    shops: 0,
+    bids: 0
+  });
+  const [recentEvents, setRecentEvents] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!db) return;
+
+    // Real-time stat counters (Prototype implementation)
+    const unsubUsers = onSnapshot(collection(db, 'users'), (snap) => {
+      setStats(prev => ({ ...prev, users: snap.size }));
+    });
+    const unsubOrders = onSnapshot(collection(db, 'orders'), (snap) => {
+      setStats(prev => ({ ...prev, orders: snap.size }));
+    });
+    const unsubShops = onSnapshot(collection(db, 'shops'), (snap) => {
+      setStats(prev => ({ ...prev, shops: snap.size }));
+    });
+    const unsubBids = onSnapshot(collection(db, 'bids'), (snap) => {
+      setStats(prev => ({ ...prev, bids: snap.size }));
+    });
+
+    // Real-time event feed (Notifications)
+    const qEvents = query(collection(db, 'notifications'), orderBy('createdAt', 'desc'), limit(5));
+    const unsubEvents = onSnapshot(qEvents, (snap) => {
+      setRecentEvents(snap.docs.map(d => ({
+        id: d.id,
+        ...d.data(),
+        time: 'Just now'
+      })));
+    });
+
+    return () => {
+      unsubUsers(); unsubOrders(); unsubShops(); unsubBids(); unsubEvents();
+    };
+  }, [db]);
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
       <div className="flex flex-col gap-2">
@@ -55,31 +88,31 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard 
           title="Active Users" 
-          value="1,284" 
+          value={stats.users.toLocaleString()} 
           trend="+12%" 
           icon={Users} 
           description="Total authenticated identities"
         />
         <StatCard 
-          title="Firestore Ops" 
-          value="242.5k" 
+          title="Total Orders" 
+          value={stats.orders.toLocaleString()} 
           trend="+5%" 
           icon={Database} 
-          description="Reads/Writes in last 24h"
+          description="Successfull checkouts"
         />
         <StatCard 
-          title="Cloud Storage" 
-          value="45.2 GB" 
-          trend="82%" 
+          title="Live Shops" 
+          value={stats.shops.toLocaleString()} 
+          trend="Stable" 
           icon={HardDrive} 
-          description="Bucket capacity utilized"
+          description="Approved retail partners"
         />
         <StatCard 
-          title="Func Triggers" 
-          value="12,490" 
+          title="Active Bids" 
+          value={stats.bids.toLocaleString()} 
           trend="+18%" 
           icon={Zap} 
-          description="Successful execution count"
+          description="Real-time negotiations"
         />
       </div>
 
@@ -89,14 +122,20 @@ export default function Dashboard() {
             <div className="flex items-center justify-between">
               <div>
                 <CardTitle className="font-headline text-xl">System Throughput</CardTitle>
-                <CardDescription>Real-time traffic across all cloud functions</CardDescription>
+                <CardDescription>Real-time traffic simulation based on activity</CardDescription>
               </div>
               <Activity className="text-primary w-5 h-5" />
             </div>
           </CardHeader>
           <CardContent className="h-[300px] pt-4">
+             {/* Mock data for chart visualization */}
             <ChartContainer config={chartConfig} className="h-full w-full aspect-auto">
-              <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+              <AreaChart data={[
+                { time: "00:00", requests: 400 },
+                { time: "08:00", requests: 800 },
+                { time: "16:00", requests: 1100 },
+                { time: "23:59", requests: 600 },
+              ]} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorRequests" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="var(--color-requests)" stopOpacity={0.3}/>
@@ -130,7 +169,7 @@ export default function Dashboard() {
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">
-                Your 'orders' collection could benefit from a sub-collection for 'historical_events' to optimize query depth.
+                Your 'orders' collection is growing. Consider archiving 'CANCELLED' orders to a sub-collection for optimal performance.
               </p>
               <Button variant="outline" size="sm" className="w-full border-accent text-accent hover:bg-accent hover:text-white">
                 Review Schema
@@ -142,14 +181,20 @@ export default function Dashboard() {
             <CardHeader className="pb-2">
               <CardTitle className="font-headline text-lg flex items-center gap-2">
                 <Bell className="w-4 h-4 text-primary" />
-                Recent Events
+                Live Event Feed
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <EventItem status="success" label="Auth: New User Registered" time="2m ago" />
-              <EventItem status="warning" label="Func: High Latency in 'processPay'" time="15m ago" />
-              <EventItem status="success" label="DB: Index Migration Complete" time="1h ago" />
-              <EventItem status="error" label="Storage: Permission Denied" time="2h ago" />
+              {recentEvents.length === 0 ? (
+                <p className="text-xs text-muted-foreground">Waiting for activity...</p>
+              ) : recentEvents.map((event) => (
+                <EventItem 
+                  key={event.id} 
+                  status={event.type === 'ERROR' ? 'error' : event.type === 'WARNING' ? 'warning' : 'success'} 
+                  label={event.title} 
+                  time={event.time} 
+                />
+              ))}
             </CardContent>
           </Card>
         </div>

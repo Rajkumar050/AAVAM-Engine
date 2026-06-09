@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -46,33 +45,25 @@ export default function OrdersPage() {
 
   useEffect(() => {
     if (!db || !user) return;
-    loadOrders();
-  }, [db, user, activeTab]);
 
-  const loadOrders = async () => {
-    setLoading(true);
-    try {
-      const repo = new OrderRepository(db!);
-      const data = await repo.getOrdersByCustomer(user!.uid);
-      
+    const repo = new OrderRepository(db);
+    const unsubscribe = repo.subscribeToOrdersByCustomer(user.uid, (data) => {
       if (activeTab === 'ACTIVE') {
         setOrders(data.filter(o => !['DELIVERED', 'CANCELLED'].includes(o.status)));
       } else {
         setOrders(data.filter(o => ['DELIVERED', 'CANCELLED'].includes(o.status)));
       }
-    } catch (error) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Failed to load orders.' });
-    } finally {
       setLoading(false);
-    }
-  };
+    });
+
+    return () => unsubscribe();
+  }, [db, user, activeTab]);
 
   const handleCancel = async (id: string) => {
     try {
       const service = new OrderService(db!);
       await service.cancelOrder(id, user!.uid);
       toast({ title: 'Order Cancelled', description: 'Funds and stock have been reversed.' });
-      loadOrders();
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Action Failed', description: error.message });
     }
@@ -83,11 +74,8 @@ export default function OrdersPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-headline font-bold">My Orders</h1>
-          <p className="text-muted-foreground">Track your deliveries and view your purchase history.</p>
+          <p className="text-muted-foreground">Live tracking of your shipments and purchase history.</p>
         </div>
-        <Button variant="outline" onClick={loadOrders}>
-          <RefreshCw className="w-4 h-4 mr-2" /> Refresh
-        </Button>
       </div>
 
       <Tabs defaultValue="ACTIVE" onValueChange={(v) => setActiveTab(v as any)}>

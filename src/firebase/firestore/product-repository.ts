@@ -1,4 +1,3 @@
-
 'use client';
 
 import { 
@@ -16,7 +15,8 @@ import {
   limit,
   startAfter,
   DocumentSnapshot,
-  writeBatch
+  writeBatch,
+  onSnapshot
 } from 'firebase/firestore';
 import { IProduct, IInventory } from '@/types/product';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -57,26 +57,16 @@ export class ProductRepository {
     return productRef.id;
   }
 
-  async getShopProducts(shopId: string, pageSize: number = 10, lastDoc?: DocumentSnapshot) {
-    let q = query(
-      collection(this.db, 'products'),
-      where('shopId', '==', shopId),
-      where('isDeleted', '==', false),
-      orderBy('createdAt', 'desc'),
-      limit(pageSize)
+  subscribeToInventory(shopId: string, callback: (items: any[]) => void) {
+    const q = query(
+      collection(this.db, 'inventory'),
+      where('shopId', '==', shopId)
     );
 
-    if (lastDoc) {
-      q = query(q, startAfter(lastDoc));
-    }
-
-    const snap = await getDocs(q);
-    const products = snap.docs.map(d => d.data() as IProduct);
-    
-    return {
-      products,
-      lastDoc: snap.docs[snap.docs.length - 1]
-    };
+    return onSnapshot(q, (snap) => {
+      const items = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+      callback(items);
+    });
   }
 
   async getInventory(productId: string): Promise<IInventory | null> {

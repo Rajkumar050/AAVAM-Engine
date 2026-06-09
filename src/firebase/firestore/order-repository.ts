@@ -1,10 +1,8 @@
-
 'use client';
 
 import { 
   Firestore, 
   doc, 
-  setDoc, 
   getDoc, 
   updateDoc,
   collection,
@@ -13,7 +11,8 @@ import {
   getDocs,
   serverTimestamp,
   orderBy,
-  runTransaction
+  onSnapshot,
+  Timestamp
 } from 'firebase/firestore';
 import { IOrder, OrderStatus } from '@/types/order';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -26,27 +25,38 @@ export class OrderRepository {
     const docRef = doc(this.db, 'orders', id);
     const snap = await getDoc(docRef);
     if (!snap.exists()) return null;
-    return snap.data() as IOrder;
+    return this.mapDoc(snap.data());
   }
 
-  async getOrdersByCustomer(customerId: string): Promise<IOrder[]> {
+  subscribeToOrdersByCustomer(customerId: string, callback: (orders: IOrder[]) => void) {
     const q = query(
       collection(this.db, 'orders'),
       where('customerId', '==', customerId),
       orderBy('createdAt', 'desc')
     );
-    const snap = await getDocs(q);
-    return snap.docs.map(d => ({ ...d.data(), id: d.id } as IOrder));
+
+    return onSnapshot(q, (snap) => {
+      const orders = snap.docs.map(d => this.mapDoc(d.data()));
+      callback(orders);
+    }, (error) => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: 'orders',
+        operation: 'list',
+      }));
+    });
   }
 
-  async getOrdersByShop(shopId: string): Promise<IOrder[]> {
+  subscribeToOrdersByShop(shopId: string, callback: (orders: IOrder[]) => void) {
     const q = query(
       collection(this.db, 'orders'),
       where('shopId', '==', shopId),
       orderBy('createdAt', 'desc')
     );
-    const snap = await getDocs(q);
-    return snap.docs.map(d => ({ ...d.data(), id: d.id } as IOrder));
+
+    return onSnapshot(q, (snap) => {
+      const orders = snap.docs.map(d => this.mapDoc(d.data()));
+      callback(orders);
+    });
   }
 
   async updateStatus(orderId: string, status: OrderStatus) {
@@ -73,5 +83,13 @@ export class OrderRepository {
         requestResourceData: data,
       }));
     });
+  }
+
+  private mapDoc(data: any): IOrder {
+    return {
+      ...data,
+      createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : data.createdAt,
+      updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : data.updatedAt,
+    } as IOrder;
   }
 }

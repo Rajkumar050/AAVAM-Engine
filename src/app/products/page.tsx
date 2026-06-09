@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -16,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useFirestore } from '@/firebase';
 import { ProductService } from '@/services/product-service';
+import { ProductRepository } from '@/firebase/firestore/product-repository';
 import { IProduct, IInventory } from '@/types/product';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
 
 interface MergedItem {
   product: IProduct;
@@ -34,50 +35,55 @@ export default function ProductManagementPage() {
   const { toast } = useToast();
   const [items, setItems] = useState<MergedItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [mounted, setMounted] = useState(false);
 
   // Mock shop ID for demo purposes
   const shopId = "DEMO_SHOP_123";
 
   useEffect(() => {
-    setMounted(true);
     if (!db) return;
-    loadInventory();
-  }, [db]);
 
-  const loadInventory = async () => {
-    setLoading(true);
-    try {
-      const service = new ProductService(db!);
-      const { items: data } = await service.getShopInventory(shopId);
-      setItems(data);
-    } catch (error) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Failed to load inventory.' });
-    } finally {
+    // Real-time products subscription
+    const q = query(
+      collection(db, 'products'),
+      where('shopId', '==', shopId),
+      where('isDeleted', '==', false)
+    );
+
+    const unsubProducts = onSnapshot(q, async (snap) => {
+      const products = snap.docs.map(d => ({ ...d.data(), id: d.id } as IProduct));
+      
+      // Fetch matching inventory (could be optimized with a separate sub)
+      const inventorySnap = await Promise.all(products.map(p => {
+        const repo = new ProductRepository(db);
+        return repo.getInventory(p.id!);
+      }));
+
+      const merged = products.map((p, i) => ({
+        product: p,
+        inventory: inventorySnap[i]
+      }));
+
+      setItems(merged);
       setLoading(false);
-    }
-  };
+    });
+
+    return () => unsubProducts();
+  }, [db]);
 
   const handleDelete = async (id: string) => {
     const service = new ProductService(db!);
     await service.deleteProduct(id);
-    toast({ title: 'Product Deleted', description: 'Item has been moved to trash.' });
-    loadInventory();
+    toast({ title: 'Product Deleted', description: 'Item has been removed from live catalog.' });
   };
-
-  if (!mounted) return null;
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-headline font-bold">Product Inventory</h1>
-          <p className="text-muted-foreground">Manage your catalog and monitor stock levels across your shop.</p>
+          <p className="text-muted-foreground">Manage your catalog and monitor live stock levels across your shop.</p>
         </div>
         <div className="flex items-center gap-3">
-          <Button variant="outline" onClick={loadInventory}>
-            <RefreshCw className="w-4 h-4 mr-2" /> Refresh
-          </Button>
           <Button className="bg-primary hover:bg-primary/80">
             <Plus className="w-4 h-4 mr-2" /> Add Product
           </Button>
@@ -93,7 +99,7 @@ export default function ProductManagementPage() {
           color="text-yellow-500" 
         />
         <InventoryStat icon={Box} label="Out of Stock" value={items.filter(i => (i.inventory?.quantity || 0) === 0).length.toString()} color="text-destructive" />
-        <InventoryStat icon={LayoutGrid} label="Categories" value="4" color="text-accent" />
+        <InventoryStat icon={LayoutGrid} label="Categories" value="Live" color="text-accent" />
       </div>
 
       <Card className="border-border bg-card/50">
@@ -101,7 +107,7 @@ export default function ProductManagementPage() {
           <div className="flex items-center justify-between">
             <div className="relative w-full max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input placeholder="Search products by name or SKU..." className="pl-10 bg-secondary/30 border-none" />
+              <Input placeholder="Search products by name..." className="pl-10 bg-secondary/30 border-none" />
             </div>
             <Button variant="outline" size="sm">
               <Settings2 className="w-4 h-4 mr-2" /> Batch Actions
@@ -110,7 +116,7 @@ export default function ProductManagementPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="py-20 text-center text-muted-foreground animate-pulse">Scanning shelves...</div>
+            <div className="py-20 text-center text-muted-foreground animate-pulse">Scanning live shelves...</div>
           ) : items.length === 0 ? (
             <div className="py-20 text-center text-muted-foreground flex flex-col items-center gap-4">
               <div className="w-16 h-16 bg-secondary rounded-full flex items-center justify-center">

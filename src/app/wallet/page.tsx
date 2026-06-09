@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -46,25 +45,25 @@ export default function WalletPage() {
 
   useEffect(() => {
     if (!db || !user) return;
-    loadWalletData();
-  }, [db, user]);
 
-  const loadWalletData = async () => {
-    setLoading(true);
-    try {
-      const repo = new WalletRepository(db!);
-      const [bal, history] = await Promise.all([
-        repo.getBalance(user!.uid),
-        repo.getTransactionHistory(user!.uid)
-      ]);
+    const repo = new WalletRepository(db);
+    
+    // Real-time balance subscription
+    const unsubBalance = repo.subscribeToBalance(user.uid, (bal) => {
       setBalance(bal);
-      setTransactions(history);
-    } catch (error) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Failed to load wallet data.' });
-    } finally {
       setLoading(false);
-    }
-  };
+    });
+
+    // Real-time transactions subscription
+    const unsubTxs = repo.subscribeToTransactions(user.uid, (txs) => {
+      setTransactions(txs);
+    });
+
+    return () => {
+      unsubBalance();
+      unsubTxs();
+    };
+  }, [db, user]);
 
   const handleTopUp = async () => {
     const amount = parseFloat(topUpAmount);
@@ -81,10 +80,9 @@ export default function WalletPage() {
         amount,
         description: 'Self Top-up'
       });
-      toast({ title: 'Success', description: `₹${amount} added to your wallet.` });
+      toast({ title: 'Success', description: `₹${amount} request initiated.` });
       setIsTopUpOpen(false);
       setTopUpAmount('');
-      loadWalletData();
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Top-up Failed', description: error.message });
     } finally {
@@ -97,11 +95,8 @@ export default function WalletPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-headline font-bold">AAVAM Wallet</h1>
-          <p className="text-muted-foreground">Manage your digital funds and track expenditures.</p>
+          <p className="text-muted-foreground">Manage your digital funds and track expenditures in real-time.</p>
         </div>
-        <Button variant="outline" onClick={loadWalletData}>
-          <RefreshCw className="w-4 h-4 mr-2" /> Refresh
-        </Button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -113,7 +108,7 @@ export default function WalletPage() {
           <CardContent className="space-y-4">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <CheckCircle2 className="w-4 h-4 text-green-500" />
-              Fully functional & Verified
+              Live Ledger Connected
             </div>
             <Dialog open={isTopUpOpen} onOpenChange={setIsTopUpOpen}>
               <DialogTrigger asChild>
