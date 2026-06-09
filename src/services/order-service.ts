@@ -6,7 +6,8 @@ import {
   doc, 
   runTransaction, 
   collection, 
-  serverTimestamp 
+  serverTimestamp,
+  Transaction
 } from 'firebase/firestore';
 import { IOrder, PlaceOrderInput, OrderStatus } from '@/types/order';
 import { IWallet } from '@/types/auth';
@@ -20,74 +21,69 @@ export class OrderService {
     this.orderRepo = new OrderRepository(db);
   }
 
-  async placeOrder(input: PlaceOrderInput): Promise<string> {
+  /**
+   * Internal implementation of placeOrder that can be used inside an existing transaction
+   */
+  async placeOrderWithTransaction(transaction: Transaction, input: PlaceOrderInput): Promise<string> {
     const totalAmount = input.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-    const minOrderAmount = 100; // Example validation
-
-    if (totalAmount < minOrderAmount) {
-      throw new Error(`Minimum order amount is ₹${minOrderAmount}`);
-    }
-
     const orderId = doc(collection(this.db, 'orders')).id;
     const trackingId = `AVM-${Math.random().toString(36).substring(2, 9).toUpperCase()}`;
 
-    await runTransaction(this.db, async (transaction) => {
-      // 1. Validate Wallet
-      const walletRef = doc(this.db, 'wallets', input.customerId);
-      const walletSnap = await transaction.get(walletRef);
-      if (!walletSnap.exists()) throw new Error('Wallet not found');
+    // 1. Validate Wallet
+    const walletRef = doc(this.db, 'wallets', input.customerId);
+    const walletSnap = await transaction.get(walletRef);
+    if (!walletSnap.exists()) throw new Error('Wallet not found');
+    
+    const walletData = walletSnap.data() as IWallet;
+    if (walletData.balance < totalAmount) {
+      throw new Error('Insufficient wallet balance');
+    }
+
+    // 2. Validate and Update Inventory
+    for (const item of input.items) {
+      const inventoryRef = doc(this.db, 'inventory', item.productId);
+      const invSnap = await transaction.get(inventoryRef);
+      if (!invSnap.exists()) throw new Error(`Inventory not found for ${item.name}`);
       
-      const walletData = walletSnap.data() as IWallet;
-      if (walletData.balance < totalAmount) {
-        throw new Error('Insufficient wallet balance');
+      const invData = invSnap.data() as IInventory;
+      if (invData.quantity < item.quantity) {
+        throw new Error(`Insufficient stock for ${item.name}`);
       }
 
-      // 2. Validate and Update Inventory
-      for (const item of input.items) {
-        const inventoryRef = doc(this.db, 'inventory', item.productId);
-        const invSnap = await transaction.get(inventoryRef);
-        if (!invSnap.exists()) throw new Error(`Inventory not found for ${item.name}`);
-        
-        const invData = invSnap.data() as IInventory;
-        if (invData.quantity < item.quantity) {
-          throw new Error(`Insufficient stock for ${item.name}`);
-        }
-
-        // Deduct stock
-        transaction.update(inventoryRef, {
-          quantity: invData.quantity - item.quantity,
-          updatedAt: serverTimestamp()
-        });
-      }
-
-      // 3. Deduct Wallet Balance
-      transaction.update(walletRef, {
-        balance: walletData.balance - totalAmount,
+      transaction.update(inventoryRef, {
+        quantity: invData.quantity - item.quantity,
         updatedAt: serverTimestamp()
       });
+    }
 
-      // 4. Create Order
-      const orderRef = doc(this.db, 'orders', orderId);
-      const orderData: IOrder = {
-        id: orderId,
-        customerId: input.customerId,
-        shopId: input.shopId,
-        totalAmount,
-        status: 'PLACED',
-        trackingId,
-        items: input.items,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      };
-
-      // Use serverTimestamp for the actual write
-      transaction.set(orderRef, {
-        ...orderData,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-      });
+    // 3. Deduct Wallet Balance
+    transaction.update(walletRef, {
+      balance: walletData.balance - totalAmount,
+      updatedAt: serverTimestamp()
     });
 
+    // 4. Create Order
+    const orderRef = doc(this.db, 'orders', orderId);
+    transaction.set(orderRef, {
+      id: orderId,
+      customerId: input.customerId,
+      shopId: input.shopId,
+      totalAmount,
+      status: 'PLACED',
+      trackingId,
+      items: input.items,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+
+    return orderId;
+  }
+
+  async placeOrder(input: PlaceOrderInput): Promise<string> {
+    let orderId = '';
+    await runTransaction(this.db, async (transaction) => {
+      orderId = await this.placeOrderWithTransaction(transaction, input);
+    });
     return orderId;
   }
 
@@ -102,7 +98,6 @@ export class OrderService {
         throw new Error('Only PLACED orders can be cancelled');
       }
 
-      // Refund Wallet
       const walletRef = doc(this.db, 'wallets', customerId);
       const walletSnap = await transaction.get(walletRef);
       if (walletSnap.exists()) {
@@ -113,7 +108,6 @@ export class OrderService {
         });
       }
 
-      // Refund Stock
       for (const item of order.items) {
         const inventoryRef = doc(this.db, 'inventory', item.productId);
         const invSnap = await transaction.get(inventoryRef);
@@ -126,7 +120,6 @@ export class OrderService {
         }
       }
 
-      // Update Order Status
       transaction.update(orderRef, {
         status: 'CANCELLED',
         updatedAt: serverTimestamp()
