@@ -78,6 +78,25 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["productId", "shopId", "quantity"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Represents a customer order.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerId": { "type": "string" },
+        "shopId": { "type": "string" },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["PLACED", "CONFIRMED", "PACKING", "READY", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"] },
+        "trackingId": { "type": "string" },
+        "items": { "type": "array" },
+        "rating": { "type": "number" },
+        "review": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "shopId", "totalAmount", "status", "trackingId", "items"]
     }
   },
   "auth": {
@@ -103,6 +122,10 @@
     "/inventory/{productId}": {
       "schema": "Inventory",
       "description": "Stores inventory details for a product."
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Stores order details."
     }
   }
 }

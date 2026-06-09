@@ -15,6 +15,7 @@ import {
   LogIn,
   Store,
   Package,
+  ShoppingBag,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -36,6 +37,7 @@ const modules = [
   { name: "Identity", icon: Users, href: "/identity" },
   { name: "Shops", icon: Store, href: "/shops" },
   { name: "Inventory", icon: Package, href: "/products" },
+  { name: "Orders", icon: ShoppingBag, href: "/orders" },
   { name: "Firestore Explorer", icon: Database, href: "/repository" },
   { name: "Cloud Functions", icon: CloudLightning, href: "/functions" },
   { name: "Storage Navigator", icon: HardDrive, href: "/storage" },
