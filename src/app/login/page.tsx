@@ -108,9 +108,14 @@ export default function LoginPage() {
       if (error.code === 'auth/invalid-phone-number') message = 'The phone number entered is invalid.';
       if (error.code === 'auth/too-many-requests') message = 'Too many attempts. Please try again later.';
       if (error.code === 'auth/captcha-check-failed') message = 'Security verification failed. Please refresh the page.';
-      if (error.code === 'auth/api-key-not-valid') message = 'System configuration error: Invalid API key.';
+      
+      // Specifically handle regional restrictions
       if (error.code === 'auth/operation-not-allowed') {
-        message = 'Phone Authentication is not enabled in the Firebase Console. Please enable it in the Firebase Console under Auth > Sign-in method.';
+        if (error.message.includes('region enabled')) {
+          message = 'SMS region not enabled. Go to Firebase Console > Auth > Settings > SMS Region Policy and enable your country (e.g. India).';
+        } else {
+          message = 'Phone Authentication is not enabled. Please enable it in the Firebase Console under Auth > Sign-in method.';
+        }
       }
 
       toast({ 
