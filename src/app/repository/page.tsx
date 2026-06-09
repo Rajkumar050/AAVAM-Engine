@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Database, FolderOpen, FileText, Search, Plus, Filter, ArrowRight, ExternalLink } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,23 @@ const documents = [
 
 export default function RepositoryExplorer() {
   const [selectedCol, setSelectedCol] = useState("orders");
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
+    return (
+      <div className="h-full flex flex-col gap-6 animate-pulse opacity-50">
+        <div className="h-20 bg-secondary/20 rounded-lg" />
+        <div className="grid grid-cols-4 gap-6 flex-1">
+          <div className="bg-secondary/20 rounded-lg" />
+          <div className="col-span-3 bg-secondary/20 rounded-lg" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-full flex flex-col gap-6 animate-in fade-in duration-500">
