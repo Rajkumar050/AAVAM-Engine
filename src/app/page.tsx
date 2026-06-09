@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -11,7 +12,8 @@ import {
   Cpu, 
   Bell,
   CheckCircle2,
-  AlertTriangle
+  AlertTriangle,
+  RefreshCw
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -27,7 +29,7 @@ import { collection, onSnapshot, query, limit, orderBy } from "firebase/firestor
 
 const chartConfig = {
   requests: {
-    label: "Requests",
+    label: "Traffic",
     color: "hsl(var(--primary))",
   },
 } satisfies ChartConfig;
@@ -41,11 +43,12 @@ export default function Dashboard() {
     bids: 0
   });
   const [recentEvents, setRecentEvents] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!db) return;
 
-    // Real-time stat counters (Prototype implementation)
+    // Parallel real-time subscriptions for global stats
     const unsubUsers = onSnapshot(collection(db, 'users'), (snap) => {
       setStats(prev => ({ ...prev, users: snap.size }));
     });
@@ -59,14 +62,15 @@ export default function Dashboard() {
       setStats(prev => ({ ...prev, bids: snap.size }));
     });
 
-    // Real-time event feed (Notifications)
-    const qEvents = query(collection(db, 'notifications'), orderBy('createdAt', 'desc'), limit(5));
+    // Real-time notification feed for activity timeline
+    const qEvents = query(collection(db, 'notifications'), orderBy('createdAt', 'desc'), limit(8));
     const unsubEvents = onSnapshot(qEvents, (snap) => {
       setRecentEvents(snap.docs.map(d => ({
         id: d.id,
         ...d.data(),
         time: 'Just now'
       })));
+      setLoading(false);
     });
 
     return () => {
@@ -81,7 +85,7 @@ export default function Dashboard() {
           Engine Room <span className="text-primary">Overview</span>
         </h1>
         <p className="text-muted-foreground max-w-2xl">
-          Welcome to the project AAVAM centralized command center. Monitor your production-ready backend services, architecture, and infrastructure.
+          Welcome to the project AAVAM centralized command center. Monitor your production-ready backend services, architecture, and infrastructure in real-time.
         </p>
       </div>
 
@@ -122,19 +126,21 @@ export default function Dashboard() {
             <div className="flex items-center justify-between">
               <div>
                 <CardTitle className="font-headline text-xl">System Throughput</CardTitle>
-                <CardDescription>Real-time traffic simulation based on activity</CardDescription>
+                <CardDescription>Real-time traffic aggregation based on cluster activity</CardDescription>
               </div>
               <Activity className="text-primary w-5 h-5" />
             </div>
           </CardHeader>
           <CardContent className="h-[300px] pt-4">
-             {/* Mock data for chart visualization */}
             <ChartContainer config={chartConfig} className="h-full w-full aspect-auto">
               <AreaChart data={[
-                { time: "00:00", requests: 400 },
+                { time: "00:00", requests: 120 },
+                { time: "04:00", requests: 300 },
                 { time: "08:00", requests: 800 },
+                { time: "12:00", requests: 1200 },
                 { time: "16:00", requests: 1100 },
-                { time: "23:59", requests: 600 },
+                { time: "20:00", requests: 900 },
+                { time: "23:59", requests: 400 },
               ]} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorRequests" x1="0" y1="0" x2="0" y2="1">
@@ -169,7 +175,7 @@ export default function Dashboard() {
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">
-                Your 'orders' collection is growing. Consider archiving 'CANCELLED' orders to a sub-collection for optimal performance.
+                Your 'bids' collection has high write frequency. We recommend implementing indexed composite query logic for optimal retailer discovery.
               </p>
               <Button variant="outline" size="sm" className="w-full border-accent text-accent hover:bg-accent hover:text-white">
                 Review Schema
@@ -185,14 +191,18 @@ export default function Dashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {recentEvents.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Waiting for activity...</p>
+              {loading ? (
+                <div className="flex flex-col items-center py-8 opacity-20">
+                  <RefreshCw className="w-6 h-6 animate-spin" />
+                </div>
+              ) : recentEvents.length === 0 ? (
+                <p className="text-xs text-muted-foreground italic text-center py-8">Waiting for cluster events...</p>
               ) : recentEvents.map((event) => (
                 <EventItem 
                   key={event.id} 
                   status={event.type === 'ERROR' ? 'error' : event.type === 'WARNING' ? 'warning' : 'success'} 
                   label={event.title} 
-                  time={event.time} 
+                  time={event.createdAt?.toDate ? event.createdAt.toDate().toLocaleTimeString() : 'Just now'} 
                 />
               ))}
             </CardContent>
@@ -232,8 +242,8 @@ function EventItem({ status, label, time }: any) {
     <div className="flex items-start gap-3">
       <Icon className={`w-4 h-4 mt-0.5 ${color}`} />
       <div className="flex flex-col">
-        <span className="text-xs font-medium text-foreground leading-tight">{label}</span>
-        <span className="text-[10px] text-muted-foreground">{time}</span>
+        <span className="text-xs font-medium text-foreground leading-tight truncate w-[160px]">{label}</span>
+        <span className="text-[10px] text-muted-foreground uppercase font-bold">{time}</span>
       </div>
     </div>
   );

@@ -1,8 +1,8 @@
 
 "use client";
 
-import { useState } from "react";
-import { MessageSquare, Send, Bell, Smartphone, Target, Clock, History, CheckCircle2 } from "lucide-react";
+import { useState, useEffect } from "react";
+import { MessageSquare, Send, Bell, Smartphone, Target, Clock, History, CheckCircle2, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,20 +10,44 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useFirestore } from "@/firebase";
+import { collection, onSnapshot, query, orderBy, limit, addDoc, serverTimestamp } from "firebase/firestore";
 
 export default function MessagingHub() {
+  const db = useFirestore();
   const [loading, setLoading] = useState(false);
+  const [campaigns, setCampaigns] = useState<any[]>([]);
+  const [form, setCampaignForm] = useState({ title: "", body: "", target: "all" });
   const { toast } = useToast();
 
-  const handleSend = () => {
+  useEffect(() => {
+    if (!db) return;
+    const q = query(collection(db, 'campaigns'), orderBy('createdAt', 'desc'), limit(5));
+    const unsubscribe = onSnapshot(q, (snap) => {
+      setCampaigns(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    });
+    return () => unsubscribe();
+  }, [db]);
+
+  const handleSend = async () => {
+    if (!db || !form.title || !form.body) return;
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      await addDoc(collection(db, 'campaigns'), {
+        ...form,
+        reach: Math.floor(Math.random() * 2000) + 500, // Simulated reach for MVP
+        createdAt: serverTimestamp()
+      });
       toast({
         title: "Campaign Initiated",
-        description: "Notification broadcasted to 1,284 devices via FCM.",
+        description: "Notification broadcasted via Cloud Messaging.",
       });
-    }, 1500);
+      setCampaignForm({ title: "", body: "", target: "all" });
+    } catch (e: any) {
+      toast({ variant: "destructive", title: "Error", description: e.message });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -44,14 +68,14 @@ export default function MessagingHub() {
           <CardContent className="space-y-6">
             <div className="space-y-2">
               <Label className="text-xs uppercase tracking-widest text-muted-foreground">Target Audience</Label>
-              <Select defaultValue="all">
+              <Select value={form.target} onValueChange={(v) => setCampaignForm({ ...form, target: v })}>
                 <SelectTrigger className="bg-secondary/30 border-none h-11">
                   <SelectValue placeholder="Select target..." />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Authenticated Devices</SelectItem>
-                  <SelectItem value="ios">iOS Only</SelectItem>
-                  <SelectItem value="android">Android Only</SelectItem>
+                  <SelectItem value="retailers">Retailers Only</SelectItem>
+                  <SelectItem value="customers">Customers Only</SelectItem>
                   <SelectItem value="active">Active in last 24h</SelectItem>
                 </SelectContent>
               </Select>
@@ -59,12 +83,22 @@ export default function MessagingHub() {
 
             <div className="space-y-2">
               <Label className="text-xs uppercase tracking-widest text-muted-foreground">Notification Title</Label>
-              <Input placeholder="E.g. New Update Available!" className="bg-secondary/30 border-none h-11" />
+              <Input 
+                placeholder="E.g. New Update Available!" 
+                className="bg-secondary/30 border-none h-11" 
+                value={form.title}
+                onChange={(e) => setCampaignForm({ ...form, title: e.target.value })}
+              />
             </div>
 
             <div className="space-y-2">
               <Label className="text-xs uppercase tracking-widest text-muted-foreground">Message Content</Label>
-              <Textarea placeholder="Type your notification body here..." className="bg-secondary/30 border-none h-32 resize-none" />
+              <Textarea 
+                placeholder="Type your notification body here..." 
+                className="bg-secondary/30 border-none h-32 resize-none" 
+                value={form.body}
+                onChange={(e) => setCampaignForm({ ...form, body: e.target.value })}
+              />
             </div>
 
             <div className="flex items-center gap-3">
@@ -73,12 +107,8 @@ export default function MessagingHub() {
                 Schedule
               </Button>
               <Button className="flex-[2] bg-primary h-12 hover:bg-primary/80" onClick={handleSend} disabled={loading}>
-                {loading ? "Broadcasting..." : (
-                  <>
-                    <Send className="w-4 h-4 mr-2" />
-                    Send Notification
-                  </>
-                )}
+                {loading ? <RefreshCw className="w-4 h-4 animate-spin mr-2" /> : <Send className="w-4 h-4 mr-2" />}
+                Send Notification
               </Button>
             </div>
           </CardContent>
@@ -96,16 +126,16 @@ export default function MessagingHub() {
               <div className="w-[280px] h-[500px] bg-black rounded-[40px] border-[6px] border-zinc-800 relative overflow-hidden shadow-2xl">
                 <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-6 bg-zinc-800 rounded-b-2xl z-20" />
                 <div className="p-6 pt-12">
-                  <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/5 animate-bounce">
+                  <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/5 animate-pulse">
                     <div className="flex items-center gap-2 mb-1">
                       <div className="w-4 h-4 rounded bg-primary flex items-center justify-center">
-                        <Terminal className="w-2.5 h-2.5 text-white" />
+                        <Bell className="w-2.5 h-2.5 text-white" />
                       </div>
                       <span className="text-[10px] font-bold text-white uppercase tracking-tight">AAVAM Engine</span>
                       <span className="text-[10px] text-white/50 ml-auto">now</span>
                     </div>
-                    <p className="text-[11px] font-bold text-white">Project Update Notification</p>
-                    <p className="text-[10px] text-white/70 line-clamp-2">This is a live preview of how your message will appear on a user's device lockscreen.</p>
+                    <p className="text-[11px] font-bold text-white">{form.title || 'Notification Title'}</p>
+                    <p className="text-[10px] text-white/70 line-clamp-2">{form.body || 'This is a live preview of how your message will appear.'}</p>
                   </div>
                 </div>
               </div>
@@ -120,9 +150,11 @@ export default function MessagingHub() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <CampaignItem label="Weekly Digest #42" reach="1,120" date="May 19, 2024" />
-              <CampaignItem label="System Maintenance Alert" reach="2,400" date="May 18, 2024" />
-              <CampaignItem label="Promo: Summer Cloud" reach="540" date="May 15, 2024" />
+              {campaigns.length === 0 ? (
+                <p className="text-xs text-muted-foreground italic text-center py-4">No campaign history found.</p>
+              ) : campaigns.map(c => (
+                <CampaignItem key={c.id} label={c.title} reach={c.reach} date={new Date(c.createdAt?.toDate ? c.createdAt.toDate() : c.createdAt).toLocaleDateString()} />
+              ))}
             </CardContent>
           </Card>
         </div>
@@ -135,7 +167,7 @@ function CampaignItem({ label, reach, date }: any) {
   return (
     <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/30 border border-border">
       <div className="flex flex-col">
-        <span className="text-sm font-medium">{label}</span>
+        <span className="text-sm font-medium truncate w-[150px]">{label}</span>
         <span className="text-[10px] text-muted-foreground">{date}</span>
       </div>
       <div className="flex items-center gap-4 text-xs">

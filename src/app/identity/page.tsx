@@ -1,8 +1,8 @@
 
 "use client";
 
-import { useState } from "react";
-import { Users, Search, MoreVertical, Shield, UserCheck, UserMinus, Plus } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Users, Search, MoreVertical, Shield, UserCheck, UserMinus, Plus, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -23,16 +23,34 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
-const initialUsers = [
-  { id: "1", name: "Alex Engineer", email: "alex@aavam.io", role: "Owner", status: "active", lastLogin: "10m ago" },
-  { id: "2", name: "Sarah Architect", email: "sarah@aavam.io", role: "Admin", status: "active", lastLogin: "2h ago" },
-  { id: "3", name: "Mike Dev", email: "mike@aavam.io", role: "Editor", status: "inactive", lastLogin: "3d ago" },
-  { id: "4", name: "Emma Security", email: "emma@aavam.io", role: "Viewer", status: "active", lastLogin: "1h ago" },
-];
+import { useFirestore } from "@/firebase";
+import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
+import { IUser } from "@/types/auth";
 
 export default function IdentityDashboard() {
-  const [users, setUsers] = useState(initialUsers);
+  const db = useFirestore();
+  const [users, setUsers] = useState<IUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    if (!db) return;
+
+    const q = query(collection(db, 'users'), orderBy('createdAt', 'desc'));
+    const unsubscribe = onSnapshot(q, (snap) => {
+      const data = snap.docs.map(d => ({ ...d.data(), uid: d.id } as IUser));
+      setUsers(data);
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [db]);
+
+  const filteredUsers = users.filter(u => 
+    u.phone?.toLowerCase().includes(search.toLowerCase()) || 
+    u.uid.toLowerCase().includes(search.toLowerCase()) ||
+    u.role.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-left-4 duration-500">
@@ -59,11 +77,11 @@ export default function IdentityDashboard() {
         </Card>
         <Card className="bg-accent/5 border-accent/20">
           <CardHeader className="pb-2">
-            <CardDescription className="uppercase tracking-widest text-[10px] font-bold text-accent">Active Sessions</CardDescription>
-            <CardTitle className="font-headline text-2xl">42</CardTitle>
+            <CardDescription className="uppercase tracking-widest text-[10px] font-bold text-accent">Active Identities</CardDescription>
+            <CardTitle className="font-headline text-2xl">{users.length}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-xs text-muted-foreground">Current concurrent authentication tokens active globally.</p>
+            <p className="text-xs text-muted-foreground">Current verified identities registered in the production environment.</p>
           </CardContent>
         </Card>
         <Card className="bg-secondary/5 border-border">
@@ -82,7 +100,12 @@ export default function IdentityDashboard() {
           <div className="flex items-center justify-between">
             <div className="relative w-full max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input placeholder="Search users by email or ID..." className="pl-10 bg-secondary/30 border-none" />
+              <Input 
+                placeholder="Search users by phone or ID..." 
+                className="pl-10 bg-secondary/30 border-none"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
             </div>
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm">Export CSV</Button>
@@ -91,72 +114,81 @@ export default function IdentityDashboard() {
           </div>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow className="border-border hover:bg-transparent">
-                <TableHead className="w-[250px]">User Identity</TableHead>
-                <TableHead>System Role</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Last Activity</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {users.map((user) => (
-                <TableRow key={user.id} className="border-border group hover:bg-secondary/20 transition-colors">
-                  <TableCell className="font-medium">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center font-bold text-xs uppercase">
-                        {user.name.charAt(0)}
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="text-sm">{user.name}</span>
-                        <span className="text-xs text-muted-foreground">{user.email}</span>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1.5">
-                      <Shield className="w-3 h-3 text-primary" />
-                      <span className="text-xs">{user.role}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={user.status === 'active' ? 'default' : 'secondary'} className="rounded-full text-[10px] px-2 py-0">
-                      {user.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{user.lastLogin}</TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                          <MoreVertical className="w-4 h-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="bg-popover border-border">
-                        <DropdownMenuLabel>Identity Actions</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem className="flex items-center gap-2">
-                          <UserCheck className="w-4 h-4 text-accent" />
-                          Update Permissions
-                        </DropdownMenuItem>
-                        <DropdownMenuItem className="flex items-center gap-2">
-                          <Shield className="w-4 h-4 text-primary" />
-                          Reset 2FA
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem className="flex items-center gap-2 text-destructive">
-                          <UserMinus className="w-4 h-4" />
-                          Revoke Access
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
+          {loading ? (
+            <div className="py-20 text-center animate-pulse text-muted-foreground">
+              <RefreshCw className="w-8 h-8 animate-spin mx-auto mb-4 opacity-20" />
+              Syncing identity repository...
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="border-border hover:bg-transparent">
+                  <TableHead className="w-[250px]">User Identity</TableHead>
+                  <TableHead>System Role</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Joined At</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {filteredUsers.map((user) => (
+                  <TableRow key={user.uid} className="border-border group hover:bg-secondary/20 transition-colors">
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center font-bold text-xs uppercase">
+                          {user.phone?.slice(-2)}
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-sm">{user.phone}</span>
+                          <span className="text-[10px] font-code text-muted-foreground uppercase">{user.uid.slice(0, 8)}</span>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5">
+                        <Shield className="w-3 h-3 text-primary" />
+                        <span className="text-xs uppercase font-bold">{user.role}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={user.isActive ? 'default' : 'secondary'} className="rounded-full text-[10px] px-2 py-0">
+                        {user.isActive ? 'ACTIVE' : 'INACTIVE'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {new Date(user.createdAt).toLocaleDateString()}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <MoreVertical className="w-4 h-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="bg-popover border-border">
+                          <DropdownMenuLabel>Identity Actions</DropdownMenuLabel>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem className="flex items-center gap-2">
+                            <UserCheck className="w-4 h-4 text-accent" />
+                            Update Permissions
+                          </DropdownMenuItem>
+                          <DropdownMenuItem className="flex items-center gap-2">
+                            <Shield className="w-4 h-4 text-primary" />
+                            Reset 2FA
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem className="flex items-center gap-2 text-destructive">
+                            <UserMinus className="w-4 h-4" />
+                            Revoke Access
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>

@@ -1,8 +1,8 @@
 
 "use client";
 
-import { useState } from "react";
-import { HardDrive, File, Image as ImageIcon, Video, FileText, MoreVertical, Upload, Grid, List, Search, Download, Trash2, Link as LinkIcon } from "lucide-react";
+import { useState, useEffect } from "react";
+import { HardDrive, File, Image as ImageIcon, Video, FileText, MoreVertical, Upload, Grid, List, Search, Download, Trash2, Link as LinkIcon, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,18 +14,30 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
-const files = [
-  { name: "hero-background.jpg", type: "image", size: "1.2 MB", updated: "2h ago" },
-  { name: "product-demo.mp4", type: "video", size: "45.0 MB", updated: "5h ago" },
-  { name: "invoice_temp_v2.pdf", type: "doc", size: "450 KB", updated: "1d ago" },
-  { name: "user-report.csv", type: "doc", size: "12 KB", updated: "2d ago" },
-  { name: "profile_alex_99.png", type: "image", size: "850 KB", updated: "1h ago" },
-  { name: "marketing_assets.zip", type: "zip", size: "125 MB", updated: "1w ago" },
-];
+import { useFirestore } from "@/firebase";
+import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
 
 export default function StorageNavigator() {
+  const db = useFirestore();
   const [view, setView] = useState<'grid' | 'list'>('grid');
+  const [files, setFiles] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    if (!db) return;
+
+    // Track file metadata in Firestore for real-time listing parity
+    const q = query(collection(db, 'storage_metadata'), orderBy('updatedAt', 'desc'));
+    const unsubscribe = onSnapshot(q, (snap) => {
+      setFiles(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [db]);
+
+  const filteredFiles = files.filter(f => f.name.toLowerCase().includes(search.toLowerCase()));
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
@@ -49,7 +61,12 @@ export default function StorageNavigator() {
             <div className="flex items-center gap-4 flex-1">
               <div className="relative w-full max-w-md">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input placeholder="Search files in bucket..." className="pl-9 bg-secondary/30 border-none" />
+                <Input 
+                  placeholder="Search files in bucket..." 
+                  className="pl-9 bg-secondary/30 border-none"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
               </div>
             </div>
             <div className="flex items-center gap-1 bg-secondary/30 p-1 rounded-lg">
@@ -73,11 +90,24 @@ export default function StorageNavigator() {
           </div>
         </CardHeader>
         <CardContent className="p-6">
-          <div className={view === 'grid' ? "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6" : "space-y-2"}>
-            {files.map((file) => (
-              <FileItem key={file.name} file={file} view={view} />
-            ))}
-          </div>
+          {loading ? (
+            <div className="py-20 text-center animate-pulse text-muted-foreground">
+              <RefreshCw className="w-8 h-8 animate-spin mx-auto mb-4 opacity-20" />
+              Mounting object repository...
+            </div>
+          ) : filteredFiles.length === 0 ? (
+            <div className="py-20 text-center flex flex-col items-center gap-4 opacity-30">
+              <HardDrive className="w-16 h-16" />
+              <p className="text-lg">Project bucket is empty.</p>
+              <Button variant="outline" size="sm">Explore Samples</Button>
+            </div>
+          ) : (
+            <div className={view === 'grid' ? "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6" : "space-y-2"}>
+              {filteredFiles.map((file) => (
+                <FileItem key={file.id} file={file} view={view} />
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
@@ -96,7 +126,9 @@ function FileItem({ file, view }: any) {
         </div>
         <div className="flex items-center gap-6">
           <span className="text-xs text-muted-foreground w-16 text-right">{file.size}</span>
-          <span className="text-xs text-muted-foreground w-20 text-right">{file.updated}</span>
+          <span className="text-xs text-muted-foreground w-24 text-right">
+            {new Date(file.updatedAt?.toDate ? file.updatedAt.toDate() : file.updatedAt).toLocaleDateString()}
+          </span>
           <FileActions />
         </div>
       </div>
@@ -109,8 +141,12 @@ function FileItem({ file, view }: any) {
         {file.type === 'image' ? (
           <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-transparent" />
         ) : null}
-        <Icon className="w-10 h-10 text-muted-foreground group-hover:text-primary transition-colors relative z-10" />
-        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+        {file.imageUrl ? (
+          <img src={file.imageUrl} alt={file.name} className="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:scale-110 transition-transform" />
+        ) : (
+          <Icon className="w-10 h-10 text-muted-foreground group-hover:text-primary transition-colors relative z-10" />
+        )}
+        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 z-20">
           <Button size="icon" variant="ghost" className="h-8 w-8 text-white hover:text-primary"><Download className="w-4 h-4" /></Button>
           <Button size="icon" variant="ghost" className="h-8 w-8 text-white hover:text-destructive"><Trash2 className="w-4 h-4" /></Button>
         </div>
@@ -118,7 +154,7 @@ function FileItem({ file, view }: any) {
       <div className="flex items-start justify-between">
         <div className="flex flex-col min-w-0">
           <span className="text-xs font-medium truncate leading-none">{file.name}</span>
-          <span className="text-[10px] text-muted-foreground mt-1">{file.size} • {file.updated}</span>
+          <span className="text-[10px] text-muted-foreground mt-1 uppercase tracking-widest">{file.size} • {file.type}</span>
         </div>
         <FileActions />
       </div>
