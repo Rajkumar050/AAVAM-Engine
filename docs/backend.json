@@ -147,6 +147,25 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "title", "body", "type", "isRead", "createdAt"]
+    },
+    "PowerBuy": {
+      "title": "PowerBuy",
+      "description": "Represents a group buying campaign.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "productId": { "type": "string" },
+        "shopId": { "type": "string" },
+        "targetQuantity": { "type": "number" },
+        "currentQuantity": { "type": "number" },
+        "price": { "type": "number" },
+        "status": { "type": "string", "enum": ["OPEN", "PROCESSING", "COMPLETED", "CANCELLED"] },
+        "participants": { "type": "array" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "shopId", "targetQuantity", "currentQuantity", "price", "status", "expiresAt"]
     }
   },
   "auth": {
@@ -188,6 +207,10 @@
     "/notifications/{notificationId}": {
       "schema": "Notification",
       "description": "Stores user notifications."
+    },
+    "/powerbuys/{powerBuyId}": {
+      "schema": "PowerBuy",
+      "description": "Stores group buying campaign details."
     }
   }
 }
