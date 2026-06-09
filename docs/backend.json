@@ -47,6 +47,37 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "name", "status", "isOpen", "latitude", "longitude"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Represents a product listed by a shop.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shopId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "number" },
+        "category": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "isDeleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "name", "price", "isDeleted"]
+    },
+    "Inventory": {
+      "title": "Inventory",
+      "description": "Represents stock levels for a product.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "shopId": { "type": "string" },
+        "quantity": { "type": "number" },
+        "lowStockThreshold": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "shopId", "quantity"]
     }
   },
   "auth": {
@@ -64,6 +95,14 @@
     "/shops/{shopId}": {
       "schema": "Shop",
       "description": "Stores shop information and status."
+    },
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Stores product information."
+    },
+    "/inventory/{productId}": {
+      "schema": "Inventory",
+      "description": "Stores inventory details for a product."
     }
   }
 }
