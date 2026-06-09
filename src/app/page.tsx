@@ -15,13 +15,13 @@ import {
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { 
   ChartContainer, 
   ChartTooltip, 
-  ChartTooltipContent 
+  ChartTooltipContent,
+  type ChartConfig
 } from "@/components/ui/chart";
-import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
+import { Area, AreaChart, XAxis, YAxis, CartesianGrid } from "recharts";
 
 const data = [
   { time: "00:00", requests: 400 },
@@ -32,6 +32,13 @@ const data = [
   { time: "20:00", requests: 900 },
   { time: "23:59", requests: 600 },
 ];
+
+const chartConfig = {
+  requests: {
+    label: "Requests",
+    color: "hsl(var(--primary))",
+  },
+} satisfies ChartConfig;
 
 export default function Dashboard() {
   return (
@@ -88,28 +95,28 @@ export default function Dashboard() {
             </div>
           </CardHeader>
           <CardContent className="h-[300px] pt-4">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data}>
+            <ChartContainer config={chartConfig} className="h-full w-full aspect-auto">
+              <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorRequests" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="var(--color-requests)" stopOpacity={0.3}/>
+                    <stop offset="95%" stopColor="var(--color-requests)" stopOpacity={0}/>
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#2D3748" vertical={false} />
                 <XAxis dataKey="time" stroke="#718096" fontSize={12} tickLine={false} axisLine={false} />
                 <YAxis stroke="#718096" fontSize={12} tickLine={false} axisLine={false} />
-                <Tooltip content={<ChartTooltipContent />} />
+                <ChartTooltip content={<ChartTooltipContent />} />
                 <Area 
                   type="monotone" 
                   dataKey="requests" 
-                  stroke="hsl(var(--primary))" 
+                  stroke="var(--color-requests)" 
                   fillOpacity={1} 
                   fill="url(#colorRequests)" 
                   strokeWidth={2}
                 />
               </AreaChart>
-            </ResponsiveContainer>
+            </ChartContainer>
           </CardContent>
         </Card>
 
