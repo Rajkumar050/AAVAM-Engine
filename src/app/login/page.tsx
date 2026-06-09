@@ -23,6 +23,7 @@ export default function LoginPage() {
   const { toast } = useToast();
   const router = useRouter();
   
+  const [mounted, setMounted] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState('');
   const [otp, setOtp] = useState('');
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
@@ -30,16 +31,15 @@ export default function LoginPage() {
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
   const [recaptchaReady, setRecaptchaReady] = useState(false);
 
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   // Initialize Recaptcha Verifier
   useEffect(() => {
-    if (!auth || recaptchaVerifierRef.current) return;
+    if (!auth || recaptchaVerifierRef.current || !mounted) return;
 
     try {
-      // Clean up any existing instance
-      if (recaptchaVerifierRef.current) {
-        recaptchaVerifierRef.current.clear();
-      }
-
       const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
         size: 'invisible',
         callback: () => {
@@ -71,7 +71,7 @@ export default function LoginPage() {
         recaptchaVerifierRef.current = null;
       }
     };
-  }, [auth, toast]);
+  }, [auth, toast, mounted]);
 
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,12 +116,10 @@ export default function LoginPage() {
         description: message 
       });
       
-      // Reset recaptcha on failure
       if (recaptchaVerifierRef.current) {
         recaptchaVerifierRef.current.clear();
         recaptchaVerifierRef.current = null;
         setRecaptchaReady(false);
-        // Force a re-render to trigger the useEffect again
         setTimeout(() => setRecaptchaReady(true), 100);
       }
     } finally {
@@ -162,9 +160,10 @@ export default function LoginPage() {
     }
   };
 
+  if (!mounted) return null;
+
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-background relative overflow-hidden">
-      {/* Background decoration */}
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--primary)_0%,_transparent_70%)] opacity-5 pointer-events-none" />
       <div className="absolute -top-24 -left-24 w-96 h-96 bg-accent/10 rounded-full blur-3xl" />
       <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-primary/10 rounded-full blur-3xl" />
@@ -234,7 +233,6 @@ export default function LoginPage() {
                     required
                     maxLength={6}
                     disabled={loading}
-                    autoFocus
                   />
                 </div>
               </div>
@@ -258,7 +256,6 @@ export default function LoginPage() {
             </form>
           )}
           
-          {/* Recaptcha Anchor - Crucial for Phone Auth */}
           <div id="recaptcha-container" className="mt-4 flex justify-center scale-90 origin-top"></div>
         </CardContent>
       </Card>

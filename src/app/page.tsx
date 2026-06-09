@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -36,6 +35,7 @@ const chartConfig = {
 
 export default function Dashboard() {
   const db = useFirestore();
+  const [mounted, setMounted] = useState(false);
   const [stats, setStats] = useState({
     users: 0,
     orders: 0,
@@ -46,9 +46,12 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!db) return;
+    setMounted(true);
+  }, []);
 
-    // Parallel real-time subscriptions for global stats
+  useEffect(() => {
+    if (!db || !mounted) return;
+
     const unsubUsers = onSnapshot(collection(db, 'users'), (snap) => {
       setStats(prev => ({ ...prev, users: snap.size }));
     });
@@ -62,7 +65,6 @@ export default function Dashboard() {
       setStats(prev => ({ ...prev, bids: snap.size }));
     });
 
-    // Real-time notification feed for activity timeline
     const qEvents = query(collection(db, 'notifications'), orderBy('createdAt', 'desc'), limit(8));
     const unsubEvents = onSnapshot(qEvents, (snap) => {
       setRecentEvents(snap.docs.map(d => ({
@@ -76,7 +78,9 @@ export default function Dashboard() {
     return () => {
       unsubUsers(); unsubOrders(); unsubShops(); unsubBids(); unsubEvents();
     };
-  }, [db]);
+  }, [db, mounted]);
+
+  if (!mounted) return null;
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
