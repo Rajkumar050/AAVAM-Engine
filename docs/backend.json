@@ -114,6 +114,24 @@
       },
       "required": ["customerId", "shopId", "totalAmount", "status", "trackingId", "items"]
     },
+    "Bid": {
+      "title": "Bid",
+      "description": "Represents a real-time negotiation for products.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerId": { "type": "string" },
+        "responderId": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "RESPONDED", "ACCEPTED", "REJECTED", "EXPIRED", "COUNTERED"] },
+        "items": { "type": "array" },
+        "initialPrice": { "type": "number" },
+        "currentPrice": { "type": "number" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "status", "items", "initialPrice", "currentPrice", "expiresAt"]
+    },
     "Notification": {
       "title": "Notification",
       "description": "Represents a user notification.",
@@ -162,6 +180,10 @@
     "/orders/{orderId}": {
       "schema": "Order",
       "description": "Stores order details."
+    },
+    "/bids/{bidId}": {
+      "schema": "Bid",
+      "description": "Stores active and historical negotiation bids."
     },
     "/notifications/{notificationId}": {
       "schema": "Notification",
